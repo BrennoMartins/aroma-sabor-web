@@ -17,7 +17,7 @@ export default defineConfig({
     VitePWA({
       injectRegister: 'auto',
       registerType: 'autoUpdate',
-      includeAssets: ['icons/icon-192.svg', 'icons/icon-512.svg'],
+      includeAssets: ['icons/icon-192.svg', 'icons/icon-512.svg', 'icons/logo-aroma-sabor.jpeg'],
       manifest: false,
       devOptions: {
         enabled: true,
