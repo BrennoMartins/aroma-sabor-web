@@ -1,7 +1,6 @@
 import {
   Archive,
   ChartColumnIncreasing,
-  Cog,
   CircleAlert,
   LayoutDashboard,
   Package,
@@ -36,7 +35,7 @@ export function Sidebar({ isOpen, isDesktop, onClose }: SidebarProps) {
   return (
     <aside className={asideClasses} aria-label="Barra lateral principal">
       <div className={styles.brand}>
-        <Logo src="/icons/logo-badge.svg" alt="Logo oficial Aroma Sabor" size={56} className={styles.logo} />
+        <Logo src="/icons/logo-aroma-sabor.jpeg" alt="Logo oficial Aroma Sabor" size={56} className={styles.logo} />
 
         <div className={styles.brandText}>
           <strong className={styles.brandTitle}>Aroma Sabor OS</strong>
@@ -48,11 +47,6 @@ export function Sidebar({ isOpen, isDesktop, onClose }: SidebarProps) {
         {navigationItems.map(({ to, label, icon }) => (
           <SidebarItem key={to} to={to} label={label} icon={icon} onNavigate={onClose} />
         ))}
-
-        <div className={styles.futureSection} aria-label="Itens futuros">
-          <span className={styles.futureLabel}>Futuro</span>
-          <SidebarItem to="/settings" label="Configurações" icon={Cog} disabled />
-        </div>
       </nav>
 
       <a href="#main-content" className={styles.skipLink}>
