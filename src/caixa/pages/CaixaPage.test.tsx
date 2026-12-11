@@ -19,7 +19,8 @@ type CartItem = {
   name: string
   price: number
   catalogPrice?: number
-  barcode: string
+  barcode: string | null
+  internalCode?: string | null
   quantity: number
 }
 
@@ -534,6 +535,135 @@ describe('CaixaPage checkout flow', () => {
     expect(getByBarcodeMock).toHaveBeenCalled()
     expect(getByBarcodeMock.mock.calls[0]?.[0]).toBe('123')
     expect(cartState.addProduct).toHaveBeenCalledWith(product)
+  })
+
+  it.each([
+    {
+      label: 'código interno em maiúsculas',
+      identifier: 'AS0000000001',
+      product: {
+        id: 21,
+        name: 'Produto interno',
+        price: 4.5,
+        barcode: null,
+        internalCode: 'AS0000000001',
+        active: true,
+      },
+    },
+    {
+      label: 'código interno em minúsculas',
+      identifier: 'as0000000001',
+      product: {
+        id: 22,
+        name: 'Produto interno',
+        price: 4.5,
+        barcode: null,
+        internalCode: 'AS0000000001',
+        active: true,
+      },
+    },
+    {
+      label: 'código de fábrica com zeros à esquerda',
+      identifier: '00001234',
+      product: {
+        id: 23,
+        name: 'Produto de fábrica',
+        price: 4.5,
+        barcode: '00001234',
+        internalCode: null,
+        active: true,
+      },
+    },
+  ])('consulta e adiciona produto ativo usando $label', async ({ identifier, product }) => {
+    getByBarcodeMock.mockResolvedValueOnce(product)
+    const cartState = await renderWithCart([])
+
+    await act(async () => {
+      scannerListener?.(identifier)
+      await new Promise((resolve) => window.setTimeout(resolve, 0))
+    })
+
+    expect(getByBarcodeMock.mock.calls[0]?.[0]).toBe(identifier)
+    expect(cartState.addProduct).toHaveBeenCalledWith(product)
+  })
+
+  it('não adiciona produto inativo encontrado pelo código interno nem oferece cadastro', async () => {
+    const inactiveProduct: Product = {
+      id: 24,
+      name: 'Produto interno inativo',
+      price: 4.5,
+      barcode: null,
+      internalCode: 'AS0000000002',
+      active: false,
+    }
+    getByBarcodeMock.mockResolvedValueOnce(inactiveProduct)
+    const cartState = await renderWithCart([])
+
+    await act(async () => {
+      scannerListener?.('AS0000000002')
+      await new Promise((resolve) => window.setTimeout(resolve, 0))
+    })
+
+    expect(toastErrorMock).toHaveBeenCalledWith('Produto inativo. Reative-o antes de vender.')
+    expect(cartState.addProduct).not.toHaveBeenCalled()
+    expect(document.querySelector('#smart-product-form')).toBeNull()
+    expect(document.body.textContent).not.toContain('Deseja cadastra-lo?')
+  })
+
+  it('bloqueia consultas simultâneas e permite nova leitura após a conclusão', async () => {
+    const product: Product = {
+      id: 25,
+      name: 'Produto interno',
+      price: 4.5,
+      barcode: null,
+      internalCode: 'AS0000000003',
+      active: true,
+    }
+    let resolveFirstLookup: ((value: Product) => void) | undefined
+    getByBarcodeMock
+      .mockImplementationOnce(() => new Promise((resolve) => {
+        resolveFirstLookup = resolve
+      }))
+      .mockResolvedValueOnce(product)
+    const cartState = await renderWithCart([])
+
+    expect(scannerListener).not.toBeNull()
+    await act(async () => {
+      scannerListener?.('AS0000000003')
+      scannerListener?.('as0000000003')
+      await Promise.resolve()
+    })
+    expect(getByBarcodeMock).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      resolveFirstLookup?.(product)
+      await new Promise((resolve) => window.setTimeout(resolve, 0))
+    })
+    await act(async () => {
+      scannerListener?.('as0000000003')
+      await new Promise((resolve) => window.setTimeout(resolve, 0))
+    })
+
+    expect(getByBarcodeMock).toHaveBeenCalledTimes(2)
+    expect(getByBarcodeMock.mock.calls.map(([identifier]) => identifier)).toEqual([
+      'AS0000000003',
+      'as0000000003',
+    ])
+    expect(cartState.addProduct).toHaveBeenCalledTimes(2)
+  })
+
+  it('exibe separadamente os códigos de fábrica e interno no carrinho', async () => {
+    await renderWithCart([{
+      productId: 26,
+      name: 'Produto com identificadores',
+      price: 4.5,
+      barcode: '00001234',
+      internalCode: 'AS0000000004',
+      quantity: 1,
+    }])
+
+    expect(document.body.textContent).toContain('Código de barras: 00001234')
+    expect(document.body.textContent).toContain('Código interno: AS0000000004')
   })
 
   it('informa produto inexistente e oferece cadastro sem alterar itens da venda', async () => {
@@ -1145,6 +1275,27 @@ describe('CaixaPage checkout flow', () => {
 
     expect(getByBarcodeMock.mock.calls.at(-1)?.[0]).toBe('7890008')
     expect(cartState.addProduct).toHaveBeenCalledWith(product)
+  })
+
+  it('apresenta os identificadores distintos na busca manual do caixa', async () => {
+    getByBarcodeMock.mockResolvedValueOnce({
+      id: 27,
+      name: 'Produto com dois identificadores',
+      price: 5,
+      barcode: '00001234',
+      internalCode: 'AS0000000005',
+      active: true,
+    })
+    await renderWithCart([])
+
+    await openManualModal()
+    act(() => setFieldValue('[name="manualProductSearch"]', 'AS0000000005'))
+    await waitForNameSearch()
+
+    expect(document.body.textContent).toContain('Código de barras: 00001234')
+    expect(document.body.textContent).toContain('Código interno: AS0000000005')
+    expect(document.querySelector<HTMLInputElement>('[name="manualProductSearch"]')?.labels?.[0]?.textContent)
+      .toBe('Buscar por nome ou identificador')
   })
 })
 

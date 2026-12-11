@@ -85,7 +85,13 @@ function LowStockSection() {
             <li className={styles.insightItem} key={product.id}>
               <span className={styles.stockProduct}>
                 <strong className={styles.productName}>{product.name}</strong>
-                <span className={styles.barcode}>Código de barras: {product.barcode}</span>
+                <span className={styles.barcode}>
+                  {product.barcode
+                    ? `Código de barras: ${product.barcode}`
+                    : product.internalCode
+                      ? `Código interno: ${product.internalCode}`
+                      : 'Identificador indisponível'}
+                </span>
               </span>
               <span className={`${styles.stockValue} ${product.stock === 0 ? styles.outOfStock : ''}`}>
                 {product.stock === 0 ? <AlertTriangle size={16} aria-hidden="true" /> : null}

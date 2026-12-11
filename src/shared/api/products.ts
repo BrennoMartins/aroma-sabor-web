@@ -5,7 +5,8 @@ export type Product = {
   id: number
   name: string
   price: number
-  barcode: string
+  barcode: string | null
+  internalCode?: string | null
   stock?: number
   active?: boolean
 }
@@ -14,7 +15,8 @@ const ProductSchema = z.object({
   id: z.number(),
   name: z.string(),
   price: z.number(),
-  barcode: z.string(),
+  barcode: z.string().nullable(),
+  internalCode: z.string().nullable().optional(),
   stock: z.number().int().optional(),
   active: z.boolean().optional(),
 })

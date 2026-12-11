@@ -17,8 +17,10 @@ type ProductEditFormProps = {
   onClose: () => void
 }
 
-const productEditSchema = z.object({
-  barcode: z.string().trim().min(1, 'Informe o código de barras.'),
+const productEditSchema = (barcodeRequired: boolean) => z.object({
+  barcode: barcodeRequired
+    ? z.string().trim().min(1, 'Informe o código de barras.')
+    : z.string().trim(),
   name: z.string().trim().min(1, 'Informe o nome do produto.'),
   categoryId: z
     .string()
@@ -47,11 +49,11 @@ const productEditSchema = z.object({
     }, 'Informe um preço de custo válido, com até 2 casas decimais.'),
 })
 
-type ProductEditValues = z.infer<typeof productEditSchema>
+type ProductEditValues = z.infer<ReturnType<typeof productEditSchema>>
 
 function getProductEditValues(product: ProductRecord): ProductEditValues {
   return {
-    barcode: product.barcode,
+    barcode: product.barcode ?? '',
     name: product.name,
     categoryId: product.categoryId?.toString() ?? '',
     price: product.price.toFixed(2).replace('.', ','),
@@ -68,6 +70,7 @@ export function ProductEditForm({
 }: ProductEditFormProps) {
   const categoriesQuery = useCategories(true)
   const submitLock = useRef(false)
+  const validationSchema = productEditSchema(!product.internalCode)
   const {
     register,
     handleSubmit,
@@ -77,7 +80,7 @@ export function ProductEditForm({
     setFocus,
     setError,
   } = useForm<ProductEditValues>({
-    resolver: zodResolver(productEditSchema),
+    resolver: zodResolver(validationSchema),
     defaultValues: getProductEditValues(product),
   })
   const categoryId = useWatch({ control, name: 'categoryId' })
@@ -102,16 +105,24 @@ export function ProductEditForm({
       return
     }
 
+    const barcode = values.barcode.trim()
+    const barcodeIsRequired = !product.internalCode && !barcode
     const categoryId = Number(values.categoryId)
     const categoryIsAvailable = categoriesQuery.data?.some((category) => category.id === categoryId)
 
+    if (barcodeIsRequired) {
+      setError('barcode', { type: 'validate', message: 'Informe o código de barras.' })
+    }
     if (!categoryIsAvailable) {
       setError('categoryId', { type: 'validate', message: 'Selecione uma categoria disponível.' })
+    }
+    if (barcodeIsRequired || !categoryIsAvailable) {
       return
     }
+
     submitLock.current = true
     onSubmit({
-      barcode: values.barcode.trim(),
+      ...(!product.internalCode && barcode ? { barcode } : {}),
       name: values.name.trim(),
       categoryId,
       price: Number(values.price.replace(',', '.')),
@@ -163,12 +174,20 @@ export function ProductEditForm({
           {...register('name')}
           error={errors.name?.message}
         />
-        <Input
-          label="Código de barras"
-          disabled={isSaving}
-          {...register('barcode')}
-          error={errors.barcode?.message}
-        />
+        {product.internalCode ? (
+          <div className={styles.field}>
+            <span className={styles.label}>Código interno</span>
+            <strong>{product.internalCode}</strong>
+            <p className={styles.message}>Gerado pelo sistema e não editável.</p>
+          </div>
+        ) : (
+          <Input
+            label="Código de barras"
+            disabled={isSaving}
+            {...register('barcode')}
+            error={errors.barcode?.message}
+          />
+        )}
         <div className={styles.field}>
           <label className={styles.label} htmlFor="product-edit-category">
             Categoria

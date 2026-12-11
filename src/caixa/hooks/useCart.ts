@@ -9,7 +9,8 @@ export type CartItem = {
   price: number
   // Price registered in the product catalog when the item was added.
   catalogPrice: number
-  barcode: string
+  barcode: string | null
+  internalCode?: string | null
   quantity: number
 }
 
@@ -26,13 +27,14 @@ function toCartItem(product: Product, quantity: number): CartItem {
     price: product.price,
     catalogPrice: product.price,
     barcode: product.barcode,
+    ...(product.internalCode ? { internalCode: product.internalCode } : {}),
     quantity,
   }
 }
 
 export function getProductAdditionError(currentItems: CartItem[], product: Product, quantity: number) {
   if (product.active === false) {
-    return 'Produto inativo nao pode ser adicionado.'
+    return 'Produto inativo. Reative-o antes de vender.'
   }
 
   if (!Number.isInteger(quantity) || quantity <= 0) {

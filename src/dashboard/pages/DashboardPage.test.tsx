@@ -338,6 +338,19 @@ describe('DashboardPage', () => {
     expect(container.textContent).not.toContain('Produto exemplo')
   })
 
+  it('labels internal identifiers separately from factory barcodes in low-stock products', async () => {
+    getDashboardSummaryMock.mockResolvedValueOnce(openTurnSummary)
+    getLowStockProductsMock.mockResolvedValueOnce([
+      { id: 31, name: 'Produto interno', barcode: null, internalCode: 'AS0000000031', stock: 2 },
+    ])
+
+    await render()
+    await waitForText('Produto interno')
+
+    expect(container.textContent).toContain('Código interno: AS0000000031')
+    expect(container.textContent).not.toContain('Código de barras: AS0000000031')
+  })
+
   it('shows a positive empty state when no products have low stock', async () => {
     getDashboardSummaryMock.mockResolvedValueOnce(openTurnSummary)
     getLowStockProductsMock.mockResolvedValueOnce([])

@@ -16,7 +16,8 @@ describe('searchProductsByName', () => {
   it('uses the existing partial-name endpoint and validates matching products', async () => {
     const products = [
       { id: 2, name: 'CAFÉ TORRADO', price: 12.5, barcode: '7892' },
-      { id: 3, name: 'CAFÉ SOLÚVEL', price: 8.25, barcode: '7893' },
+      { id: 3, name: 'CAFÉ SOLÚVEL', price: 8.25, barcode: null, internalCode: 'AS0000000003' },
+      { id: 4, name: 'Produto legado', price: 2, barcode: null },
     ]
     vi.mocked(api.get).mockResolvedValueOnce({ data: products })
 

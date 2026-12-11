@@ -23,7 +23,12 @@ export function CartItem({ item, onIncrement, onDecrement, onRemove, onEditPrice
     <article className={styles.row}>
       <div>
         <strong className={styles.name}>{item.name}</strong>
-        <span className={styles.meta}>Codigo: {item.barcode}</span>
+        {item.barcode || item.internalCode ? (
+          <div className={styles.meta}>
+            {item.barcode ? <span>Código de barras: {item.barcode}</span> : null}
+            {item.internalCode ? <span>Código interno: {item.internalCode}</span> : null}
+          </div>
+        ) : null}
       </div>
 
       <div className={styles.quantity}>

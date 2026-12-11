@@ -4,7 +4,8 @@ import { api } from '../../shared/api/axios'
 export type ProductRecord = {
   id: number
   name: string
-  barcode: string
+  barcode: string | null
+  internalCode: string | null
   categoryId: number | null
   category: string | null
   price: number
@@ -14,7 +15,7 @@ export type ProductRecord = {
 }
 
 export type CreateProductRequest = {
-  barcode: string
+  barcode?: string | null
   name: string
   categoryId: number
   price: number
@@ -22,7 +23,13 @@ export type CreateProductRequest = {
   stock: number
 }
 
-export type UpdateProductRequest = Omit<CreateProductRequest, 'stock'>
+export type UpdateProductRequest = {
+  barcode?: string | null
+  name: string
+  categoryId: number
+  price: number
+  costPrice?: number | null
+}
 
 export type ProductCatalogParams = {
   search: string
@@ -74,10 +81,11 @@ const StockDiscardResponseSchema = z.object({
 
 export type StockDiscardResponse = z.infer<typeof StockDiscardResponseSchema>
 
-type ProductResponse = {
+export type ProductResponse = {
   id: number
   name: string
-  barcode: string
+  barcode: string | null
+  internalCode?: string | null
   category: { id: number; name: string } | null
   price: number
   costPrice: number | null
@@ -89,7 +97,8 @@ function mapProductResponse(product: ProductResponse): ProductRecord {
   return {
     id: product.id,
     name: product.name,
-    barcode: product.barcode,
+    barcode: product.barcode ?? null,
+    internalCode: product.internalCode ?? null,
     categoryId: product.category?.id ?? null,
     category: product.category?.name ?? null,
     price: product.price,

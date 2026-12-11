@@ -56,6 +56,20 @@ describe('createBarcodeScannerTracker', () => {
     expect(tracker.handleKey(keyEvent('Enter', 30))).toBe('ABC')
   })
 
+  it.each([
+    ['código interno em maiúsculas', 'AS0000000001'],
+    ['código interno em minúsculas', 'as0000000001'],
+    ['código de fábrica com zeros à esquerda', '00001234'],
+  ])('detecta %s sem alterar o identificador', (_description, identifier) => {
+    const tracker = createBarcodeScannerTracker()
+
+    for (const [index, key] of [...identifier].entries()) {
+      tracker.handleKey(keyEvent(key, index * 5))
+    }
+
+    expect(tracker.handleKey(keyEvent('Enter', identifier.length * 5))).toBe(identifier)
+  })
+
   it('limpa o buffer ao exceder timeout do scanner', () => {
     const tracker = createBarcodeScannerTracker({ ...DEFAULT_BARCODE_SCANNER_CONFIG, bufferTimeoutMs: 50 })
 

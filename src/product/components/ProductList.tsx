@@ -39,6 +39,7 @@ const PRODUCT_PAGE_SIZE = 20
 
 type ProductListProps = {
   onScannerRead?: (barcode: string) => void
+  onRegisterManually?: () => void
   scannerEnabled?: boolean
 }
 
@@ -52,7 +53,11 @@ function isTypingTarget(target: EventTarget | null) {
   return tagName === 'INPUT' || tagName === 'TEXTAREA' || tagName === 'SELECT' || target.isContentEditable
 }
 
-export function ProductList({ onScannerRead, scannerEnabled = true }: ProductListProps) {
+export function ProductList({
+  onScannerRead,
+  onRegisterManually,
+  scannerEnabled = true,
+}: ProductListProps) {
   const [search, setSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [categoryId, setCategoryId] = useState('')
@@ -284,6 +289,13 @@ export function ProductList({ onScannerRead, scannerEnabled = true }: ProductLis
           Produtos inativos
         </Button>
       </div>
+      {onRegisterManually ? (
+        <div className={styles.manualRegistration}>
+          <Button type="button" variant="success" onClick={onRegisterManually}>
+            Cadastrar produto
+          </Button>
+        </div>
+      ) : null}
       <div className={styles.filters} role="search" aria-label="Filtros de produtos">
         <Input
           ref={searchInputRef}
@@ -291,7 +303,7 @@ export function ProductList({ onScannerRead, scannerEnabled = true }: ProductLis
           type="search"
           value={search}
           onChange={(event) => changeSearch(event.target.value)}
-          placeholder="Digite o nome ou leia o código de barras..."
+          placeholder="Digite o nome ou leia um identificador..."
           className={styles.searchInput}
         />
 
@@ -342,7 +354,7 @@ export function ProductList({ onScannerRead, scannerEnabled = true }: ProductLis
       </div>
       {!search.trim() ? (
         <p className={styles.status} role="status">
-          Digite o nome ou código de barras para buscar produtos.
+          Digite o nome ou um identificador para buscar produtos.
         </p>
       ) : !searchIsReady ? (
         <p className={styles.status} role="status" aria-busy="true">
@@ -378,7 +390,7 @@ export function ProductList({ onScannerRead, scannerEnabled = true }: ProductLis
               <thead>
                 <tr>
                   <th scope="col">Nome</th>
-                  <th scope="col">Código de barras</th>
+                  <th scope="col">Identificador</th>
                   <th scope="col">Categoria</th>
                   <th scope="col">Preço</th>
                   <th scope="col">Estoque</th>
@@ -390,7 +402,13 @@ export function ProductList({ onScannerRead, scannerEnabled = true }: ProductLis
                 {products.map((product) => (
                   <tr key={product.id}>
                     <th scope="row">{product.name}</th>
-                    <td>{product.barcode}</td>
+                    <td>
+                      {product.barcode
+                        ? `Código de barras: ${product.barcode}`
+                        : product.internalCode
+                          ? `Código interno: ${product.internalCode}`
+                          : 'Identificador indisponível'}
+                    </td>
                     <td>{product.category ?? 'Não informada'}</td>
                     <td>{currencyFormatter.format(product.price)}</td>
                     <td>{product.stockQuantity}</td>
@@ -479,7 +497,8 @@ export function ProductList({ onScannerRead, scannerEnabled = true }: ProductLis
             id: editingProduct.id,
             payload,
             lowStockDisplayChanged:
-              payload.name !== editingProduct.name || payload.barcode !== editingProduct.barcode,
+              payload.name !== editingProduct.name ||
+              (payload.barcode !== undefined && payload.barcode !== editingProduct.barcode),
           })}
           onClose={() => setEditingProduct(null)}
         />

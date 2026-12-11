@@ -50,6 +50,22 @@ describe('cart operations', () => {
     expect(calculateCartTotals(items)).toEqual({ totalItems: 1, subtotal: 5.5, discountAmount: 0, total: 5.5 })
   })
 
+  it('preserva os dois identificadores em uma linha ao reler um produto', () => {
+    const product: Product = {
+      ...coffee,
+      barcode: '00001234',
+      internalCode: 'AS0000000001',
+    }
+    const items = addProductToCart(addProductToCart([], product), product)
+
+    expect(items).toHaveLength(1)
+    expect(items[0]).toMatchObject({
+      barcode: '00001234',
+      internalCode: 'AS0000000001',
+      quantity: 2,
+    })
+  })
+
   it('adiciona quantidade valida em uma linha e preserva preco negociado', () => {
     const negotiatedItem = {
       productId: 1,

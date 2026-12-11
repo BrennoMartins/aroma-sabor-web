@@ -55,6 +55,7 @@ function RegistrationHarness() {
     activeModal,
     isCheckingProduct,
     processScannedBarcode,
+    openManualRegistration,
     registrationBarcode,
     selectedProduct,
     submitNewProduct,
@@ -85,6 +86,7 @@ function RegistrationHarness() {
         Cadastrar
       </button>
       <button type="button" onClick={closeAllModals}>Fechar modal</button>
+      <button type="button" onClick={openManualRegistration}>Cadastro manual</button>
       <output data-testid="registration-state">
         {`${activeModal}|${registrationBarcode ?? ''}|${selectedProduct?.id ?? ''}|${isCheckingProduct}`}
       </output>
@@ -160,6 +162,26 @@ describe('useSmartProductRegistration', () => {
     expect(invalidateQueries).not.toHaveBeenCalledWith({ queryKey: DASHBOARD_TOP_PRODUCTS_QUERY_KEY })
   })
 
+  it('shows the backend-generated internal code after successful creation', async () => {
+    createProductMock.mockResolvedValueOnce({
+      id: 8,
+      name: 'Produto novo',
+      internalCode: 'AS0000000008',
+    })
+    await render()
+
+    await act(async () => {
+      Array.from(container.querySelectorAll('button')).find((button) =>
+        button.textContent?.includes('Cadastrar'),
+      )?.click()
+      await new Promise((resolve) => window.setTimeout(resolve, 0))
+    })
+
+    expect(toastSuccessMock).toHaveBeenCalledWith(
+      'Produto novo cadastrado com sucesso. Código interno: AS0000000008.',
+    )
+  })
+
   it('does not invalidate success queries when creation fails', async () => {
     createProductMock.mockRejectedValueOnce(new Error('request failed'))
     await render()
@@ -211,6 +233,27 @@ describe('useSmartProductRegistration', () => {
     expect(container.querySelector('[data-testid="registration-state"]')?.textContent)
       .toBe('register|789000000001||false')
     expect(toastInfoMock).toHaveBeenCalledWith('Produto novo detectado. Complete o cadastro.')
+  })
+
+  it('abre cadastro manual sem código e ignora leituras enquanto o formulário está aberto', async () => {
+    await render()
+
+    await act(async () => {
+      Array.from(container.querySelectorAll('button')).find((button) =>
+        button.textContent?.includes('Cadastro manual'),
+      )?.click()
+    })
+
+    expect(container.querySelector('[data-testid="registration-state"]')?.textContent)
+      .toBe('register|||false')
+
+    await act(async () => {
+      Array.from(container.querySelectorAll('button')).find((button) =>
+        button.textContent?.includes('Processar leitura'),
+      )?.click()
+    })
+
+    expect(getProductByBarcodeMock).not.toHaveBeenCalled()
   })
 
   it('não abre modais para erros diferentes de 404', async () => {
@@ -281,25 +324,25 @@ describe('useSmartProductRegistration', () => {
     expect(getProductByBarcodeMock).toHaveBeenCalledTimes(1)
   })
 
-  it('permite nova leitura depois de fechar o modal e produto inativo continua no fluxo existente', async () => {
+  it('apresenta produtos inativos como existentes e libera nova leitura após a consulta', async () => {
     getProductByBarcodeMock
       .mockResolvedValueOnce({ ...existingProduct, active: false })
       .mockResolvedValueOnce(existingProduct)
     await render()
     const buttons = () => Array.from(container.querySelectorAll('button'))
     const scanButton = () => buttons().find((button) => button.textContent?.includes('Processar leitura'))
-    const closeButton = () => buttons().find((button) => button.textContent?.includes('Fechar modal'))
 
     await act(async () => {
       scanButton()?.click()
       await new Promise((resolve) => window.setTimeout(resolve, 0))
     })
     expect(container.querySelector('[data-testid="registration-state"]')?.textContent)
-      .toBe('restock||8|false')
+      .toBe('none|||false')
+    expect(toastErrorMock).toHaveBeenCalledWith(
+      'Produto existente, mas inativo. Reative-o no catálogo antes de continuar.',
+    )
+    expect(toastInfoMock).not.toHaveBeenCalledWith('Produto novo detectado. Complete o cadastro.')
 
-    await act(async () => {
-      closeButton()?.click()
-    })
     await act(async () => {
       scanButton()?.click()
       await new Promise((resolve) => window.setTimeout(resolve, 0))

@@ -203,7 +203,7 @@ export function ManualProductModal({ cartItems, onAdd, onClose }: ManualProductM
       <div className={styles.root}>
         <Input
           ref={searchInputRef}
-          label="Buscar por nome ou código de barras"
+          label="Buscar por nome ou identificador"
           name="manualProductSearch"
           autoComplete="off"
           value={search}
@@ -246,7 +246,10 @@ export function ManualProductModal({ cartItems, onAdd, onClose }: ManualProductM
                   >
                     <span className={styles.productDetails}>
                       <strong>{product.name}</strong>
-                      <small>Código de barras: {product.barcode}</small>
+                      {product.barcode ? <small>Código de barras: {product.barcode}</small> : null}
+                      {product.internalCode ? (
+                        <small>Código interno: {product.internalCode}</small>
+                      ) : null}
                       {availability ? <small>{availability}</small> : null}
                     </span>
                     <span className={styles.price}>{currencyFormatter.format(product.price)}</span>

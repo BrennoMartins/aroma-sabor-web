@@ -59,7 +59,7 @@ describe('ProductForm', () => {
     document.body.innerHTML = ''
   })
 
-  async function render() {
+  async function render(barcode: string | null = '7908552008891') {
     const queryClient = new QueryClient({
       defaultOptions: {
         queries: { retry: false },
@@ -71,7 +71,7 @@ describe('ProductForm', () => {
         <QueryClientProvider client={queryClient}>
           <ProductForm
             open
-            barcode="7908552008891"
+            barcode={barcode}
             isSaving={false}
             onSubmit={onSubmit}
             onClose={vi.fn()}
@@ -146,6 +146,30 @@ describe('ProductForm', () => {
       categoryId: 23,
       price: 20,
       costPrice: 12.5,
+      stock: 0,
+    })
+  })
+
+  it('cadastra sem código de barras e omite o campo vazio do payload', async () => {
+    getCategoriesMock.mockResolvedValueOnce(categories)
+    await render(null)
+    await waitForText('#categoryId option[value="7"]', 'Mercearia')
+
+    const barcodeField = document.querySelector<HTMLInputElement>('[name="barcode"]')
+    expect(barcodeField?.readOnly).toBe(false)
+    expect(barcodeField?.value).toBe('')
+
+    setFieldValue('[name="barcode"]', '   ')
+    setFieldValue('[name="name"]', 'Produto interno')
+    setFieldValue('[name="categoryId"]', '7')
+    setFieldValue('[name="price"]', '20')
+    setFieldValue('[name="initialStock"]', '0')
+    await submit()
+
+    expect(onSubmit).toHaveBeenCalledWith({
+      name: 'Produto interno',
+      categoryId: 7,
+      price: 20,
       stock: 0,
     })
   })

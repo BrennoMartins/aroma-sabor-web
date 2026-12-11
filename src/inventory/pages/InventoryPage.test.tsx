@@ -49,6 +49,7 @@ const products: ProductRecord[] = [
     id: 7,
     name: 'Arroz',
     barcode: '7891000000007',
+    internalCode: null,
     categoryId: 1,
     category: 'Mercearia',
     price: 12,

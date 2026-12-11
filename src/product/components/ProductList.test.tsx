@@ -73,6 +73,7 @@ const products: ProductRecord[] = [
     id: 1,
     name: 'Café especial',
     barcode: '7891000000001',
+    internalCode: null,
     categoryId: 7,
     category: 'Mercearia',
     price: 18.5,
@@ -84,6 +85,7 @@ const products: ProductRecord[] = [
     id: 2,
     name: 'Café gelado',
     barcode: '7892000000002',
+    internalCode: null,
     categoryId: 23,
     category: 'Bebidas',
     price: 9.9,
@@ -95,6 +97,7 @@ const products: ProductRecord[] = [
     id: 3,
     name: 'Água mineral',
     barcode: '7893000000003',
+    internalCode: null,
     categoryId: 23,
     category: 'Bebidas',
     price: 3.5,
@@ -109,6 +112,7 @@ const inactiveProducts: ProductRecord[] = [
     id: 4,
     name: 'Produto pausado',
     barcode: '7894000000004',
+    internalCode: null,
     categoryId: 7,
     category: 'Mercearia',
     price: 6.25,
@@ -141,7 +145,8 @@ function getCatalogPage(params: ProductCatalogParams): ProductCatalogResponse {
   const matchingProducts = source.filter((product) => {
     const matchesSearch =
       product.name.toLocaleLowerCase('pt-BR').includes(params.search.toLocaleLowerCase('pt-BR')) ||
-      product.barcode === params.search
+      product.barcode === params.search ||
+      product.internalCode === params.search
     return matchesSearch && (!params.categoryId || product.categoryId === params.categoryId)
   })
   const start = params.page * params.size
@@ -199,7 +204,11 @@ describe('ProductList', () => {
 
   async function render(
     searchInitially = true,
-    props: { onScannerRead?: (barcode: string) => void; scannerEnabled?: boolean } = {},
+    props: {
+      onScannerRead?: (barcode: string) => void
+      onRegisterManually?: () => void
+      scannerEnabled?: boolean
+    } = {},
   ) {
     await act(async () => {
       root.render(
@@ -264,7 +273,7 @@ describe('ProductList', () => {
 
     const search = container.querySelector<HTMLInputElement>('input[type="search"]')
     expect(search?.labels?.[0]?.textContent).toBe('Buscar produto')
-    expect(search?.placeholder).toBe('Digite o nome ou leia o código de barras...')
+    expect(search?.placeholder).toBe('Digite o nome ou leia um identificador...')
 
     setFieldValue('input[type="search"]', 'especial')
     expect(container.textContent).not.toContain('Café especial')
@@ -409,7 +418,7 @@ describe('ProductList', () => {
 
     expect(container.querySelector<HTMLInputElement>('input[type="search"]')?.value).toBe('')
     expect(container.querySelector<HTMLSelectElement>('#product-category-filter')?.value).toBe('')
-    expect(container.textContent).toContain('Digite o nome ou código de barras para buscar produtos.')
+    expect(container.textContent).toContain('Digite o nome ou um identificador para buscar produtos.')
     expect(container.textContent).not.toContain('Café especial')
     expect(getCatalogMock).toHaveBeenCalledTimes(1)
   })
@@ -428,7 +437,7 @@ describe('ProductList', () => {
     await render(false)
 
     expect(container.querySelector('[role="status"]')?.textContent).toBe(
-      'Digite o nome ou código de barras para buscar produtos.',
+      'Digite o nome ou um identificador para buscar produtos.',
     )
     expect(getCatalogMock).not.toHaveBeenCalled()
     expect(container.querySelector('table')).toBeNull()
@@ -575,6 +584,16 @@ describe('ProductList', () => {
     expect(getCatalogMock).toHaveBeenCalledTimes(2)
   })
 
+  it('encaminha o cadastro manual para o formulário sem uma leitura', async () => {
+    const onRegisterManually = vi.fn()
+    await render(false, { onRegisterManually })
+
+    await clickButton(Array.from(container.querySelectorAll('button'))
+      .find((button) => button.textContent?.includes('Cadastrar produto')) ?? null)
+
+    expect(onRegisterManually).toHaveBeenCalledOnce()
+  })
+
   it('permite tentar novamente quando as categorias falham', async () => {
     getCategoriesMock.mockRejectedValueOnce(new Error('network error')).mockResolvedValueOnce(categories)
 
@@ -660,6 +679,19 @@ describe('ProductList', () => {
     expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: PRODUCT_CATALOG_QUERY_KEY })
     expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: DASHBOARD_LOW_STOCK_QUERY_KEY })
     expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: DASHBOARD_TOP_PRODUCTS_QUERY_KEY })
+  })
+
+  it('rotula códigos internos na listagem sem apresentá-los como código de barras', async () => {
+    activeCatalogProducts = [{
+      ...products[0],
+      barcode: null,
+      internalCode: 'AS0000000001',
+    }]
+
+    await render()
+    await waitForText('Café especial')
+    expect(container.textContent).toContain('Código interno: AS0000000001')
+    expect(container.textContent).not.toContain('Código de barras: AS0000000001')
   })
 
   it('does not invalidate low-stock data when an edit does not change displayed fields', async () => {

@@ -133,6 +133,16 @@ export function useSmartProductRegistration(enabled = true) {
     },
     onSuccess: (product, barcode) => {
       if (product) {
+        if (product.active === false) {
+          activeModalRef.current = 'none'
+          setSelectedProduct(null)
+          setRegistrationBarcode(null)
+          setActiveModal('none')
+          triggerFeedback('error')
+          toast.error('Produto existente, mas inativo. Reative-o no catálogo antes de continuar.')
+          return
+        }
+
         activeModalRef.current = 'restock'
         setSelectedProduct(product)
         setRegistrationBarcode(null)
@@ -161,7 +171,10 @@ export function useSmartProductRegistration(enabled = true) {
   const createProductMutation = useMutation({
     mutationFn: createProduct,
     onSuccess: async (createdProduct) => {
-      toast.success(`${createdProduct.name} cadastrado com sucesso.`)
+      const internalCodeMessage = createdProduct.internalCode
+        ? ` Código interno: ${createdProduct.internalCode}.`
+        : ''
+      toast.success(`${createdProduct.name} cadastrado com sucesso.${internalCodeMessage}`)
       closeAllModals()
       triggerFeedback('found')
       await Promise.all([
@@ -198,6 +211,22 @@ export function useSmartProductRegistration(enabled = true) {
   const submitNewProduct = useCallback((payload: CreateProductRequest) => {
     createProductMutation.mutate(payload)
   }, [createProductMutation])
+
+  const openManualRegistration = useCallback(() => {
+    if (
+      activeModalRef.current !== 'none' ||
+      lookupPendingRef.current ||
+      lookupProductMutation.isPending ||
+      createProductMutation.isPending
+    ) {
+      return
+    }
+
+    activeModalRef.current = 'register'
+    setSelectedProduct(null)
+    setRegistrationBarcode(null)
+    setActiveModal('register')
+  }, [createProductMutation.isPending, lookupProductMutation.isPending])
 
   useEffect(() => {
     if (!enabled) {
@@ -246,6 +275,7 @@ export function useSmartProductRegistration(enabled = true) {
     isCheckingProduct: lookupProductMutation.isPending,
     isSavingProduct: createProductMutation.isPending,
     processScannedBarcode,
+    openManualRegistration,
     submitNewProduct,
     closeAllModals,
   }

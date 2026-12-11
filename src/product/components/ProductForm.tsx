@@ -18,7 +18,7 @@ type ProductFormProps = {
 }
 
 const productFormSchema = z.object({
-  barcode: z.string().trim().min(3, 'Codigo invalido.'),
+  barcode: z.string().trim().refine((value) => !value || value.length >= 3, 'Codigo invalido.'),
   name: z.string().trim().min(2, 'Informe o nome do produto.'),
   categoryId: z
     .string()
@@ -80,12 +80,12 @@ export function ProductForm({ open, barcode, isSaving, onSubmit, onClose }: Prod
   })
 
   useEffect(() => {
-    if (!open || !barcode) {
+    if (!open) {
       return
     }
 
     reset({
-      barcode,
+      barcode: barcode ?? '',
       name: '',
       categoryId: '',
       price: '',
@@ -109,8 +109,10 @@ export function ProductForm({ open, barcode, isSaving, onSubmit, onClose }: Prod
 
     const costPrice = values.costPrice.trim()
 
+    const barcode = values.barcode.trim()
+
     onSubmit({
-      barcode: values.barcode,
+      ...(barcode ? { barcode } : {}),
       name: values.name.trim(),
       categoryId,
       price: Number(values.price.replace(',', '.')),
@@ -124,7 +126,7 @@ export function ProductForm({ open, barcode, isSaving, onSubmit, onClose }: Prod
   return (
     <Modal
       open={open}
-      title="Cadastro inteligente de produto"
+      title="Cadastro de produto"
       onClose={isSaving ? () => undefined : onClose}
       actions={
         <>
@@ -144,7 +146,12 @@ export function ProductForm({ open, barcode, isSaving, onSubmit, onClose }: Prod
       }
     >
       <form id="smart-product-form" className="product-form" onSubmit={handleSubmit(submitForm)}>
-        <Input label="Codigo" readOnly {...register('barcode')} error={errors.barcode?.message} />
+        <Input
+          label="Código de barras (opcional)"
+          readOnly={Boolean(barcode)}
+          {...register('barcode')}
+          error={errors.barcode?.message}
+        />
         <Input label="Nome" autoFocus {...register('name')} error={errors.name?.message} />
         <div className={styles.field}>
           <label className={styles.label} htmlFor="categoryId">

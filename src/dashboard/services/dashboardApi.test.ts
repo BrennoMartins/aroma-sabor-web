@@ -101,7 +101,11 @@ describe('getDashboardSummary', () => {
   })
 
   it('loads and validates the low-stock contract', async () => {
-    const products = [{ id: 8, name: 'Arroz', barcode: '789123', stock: 0 }]
+    const products = [
+      { id: 8, name: 'Arroz', barcode: '789123', stock: 0 },
+      { id: 9, name: 'Feijão', barcode: null, internalCode: 'AS0000000009', stock: 2 },
+      { id: 10, name: 'Produto legado', barcode: null, stock: 3 },
+    ]
     vi.mocked(api.get).mockResolvedValueOnce({ data: products })
 
     await expect(getLowStockProducts()).resolves.toEqual(products)

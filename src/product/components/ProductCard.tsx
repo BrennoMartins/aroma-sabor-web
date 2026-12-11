@@ -19,8 +19,10 @@ export function ProductCard({ product }: ProductCardProps) {
 
       <dl className="product-card__grid">
         <div>
-          <dt>Codigo</dt>
-          <dd>{product.barcode}</dd>
+          <dt>
+            {product.barcode ? 'Código de barras' : product.internalCode ? 'Código interno' : 'Identificador'}
+          </dt>
+          <dd>{product.barcode ?? product.internalCode ?? 'Não informado'}</dd>
         </div>
         <div>
           <dt>Categoria</dt>
