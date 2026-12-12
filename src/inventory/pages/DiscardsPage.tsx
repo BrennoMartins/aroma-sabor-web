@@ -285,6 +285,7 @@ export function DiscardsPage() {
             ) : null}
 
             <Input
+              id="discard-quantity"
               label="Quantidade a descartar"
               type="number"
               min="1"

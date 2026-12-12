@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useState } from 'react'
+import { useState, type KeyboardEvent } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
+import { useSearchParams } from 'react-router-dom'
 import { z } from 'zod'
 import { useInactiveProducts, useProducts } from '../../product/hooks/useProducts'
 import type { ProductRecord } from '../../product/services/productApi'
@@ -13,6 +14,7 @@ import { useStockMovements } from '../hooks/useStockMovements'
 import { acquireStockOperationLock, releaseStockOperationLock } from '../services/stockOperationLock'
 import { unitCostPriceInputSchema } from '../services/unitCostPriceInputSchema'
 import type { StockMovement, StockMovementFilters } from '../services/stockMovementApi'
+import { DiscardsPage } from './DiscardsPage'
 import styles from './InventoryPage.module.css'
 
 const positiveInteger = z
@@ -51,6 +53,13 @@ const adjustmentSchema = z.object({
 type ReplenishmentFormValues = z.output<typeof replenishmentSchema>
 type AdjustmentFormValues = z.output<typeof adjustmentSchema>
 type MovementType = StockMovement['movementType']
+type InventoryTab = 'replenishment' | 'adjustment' | 'discards' | 'history'
+const inventoryTabs: { id: InventoryTab; label: string }[] = [
+  { id: 'replenishment', label: 'Reposição de estoque' },
+  { id: 'adjustment', label: 'Ajuste manual' },
+  { id: 'discards', label: 'Perdas e descartes' },
+  { id: 'history', label: 'Histórico' },
+]
 type MovementFiltersState = {
   productId: string
   movementType: MovementType | ''
@@ -315,6 +324,11 @@ function MovementHistory({ products }: { products: ProductRecord[] }) {
 }
 
 export function InventoryPage() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const requestedTabs = searchParams.getAll('tab')
+  const activeTab = requestedTabs.length === 1
+    ? inventoryTabs.find((tab) => tab.id === requestedTabs[0])?.id ?? 'replenishment'
+    : 'replenishment'
   const productsQuery = useProducts()
   const inactiveProductsQuery = useInactiveProducts()
   const replenishMutation = useReplenishStock()
@@ -385,6 +399,46 @@ export function InventoryPage() {
     )
   }
 
+  const selectTab = (tab: InventoryTab) => {
+    if (tab === activeTab) {
+      return
+    }
+
+    setSearchParams((currentParams) => {
+      const nextParams = new URLSearchParams(currentParams)
+      if (tab === 'replenishment') {
+        nextParams.delete('tab')
+      } else {
+        nextParams.set('tab', tab)
+      }
+      return nextParams
+    })
+  }
+
+  const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    let nextIndex: number
+    switch (event.key) {
+      case 'ArrowRight':
+        nextIndex = (index + 1) % inventoryTabs.length
+        break
+      case 'ArrowLeft':
+        nextIndex = (index + inventoryTabs.length - 1) % inventoryTabs.length
+        break
+      case 'Home':
+        nextIndex = 0
+        break
+      case 'End':
+        nextIndex = inventoryTabs.length - 1
+        break
+      default:
+        return
+    }
+
+    event.preventDefault()
+    selectTab(inventoryTabs[nextIndex].id)
+    event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[nextIndex]?.focus()
+  }
+
   return (
     <section className={styles.page}>
       <header className={styles.header}>
@@ -392,12 +446,38 @@ export function InventoryPage() {
           <p className={styles.eyebrow}>Estoque</p>
           <h1>Gestão de estoque</h1>
           <p className={styles.headerDescription}>
-            Registre entradas, ajustes e consulte o histórico de movimentações.
+            Registre entradas, ajustes, perdas e descartes e consulte o histórico de movimentações.
           </p>
         </div>
       </header>
 
-      <section className={styles.operations} aria-label="Operações de estoque">
+      <div className={styles.tabs} role="tablist" aria-label="Gestão de estoque">
+        {inventoryTabs.map((tab, index) => (
+          <button
+            key={tab.id}
+            id={`inventory-${tab.id}-tab`}
+            className={styles.tab}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === tab.id}
+            aria-controls={`inventory-${tab.id}-panel`}
+            tabIndex={activeTab === tab.id ? 0 : -1}
+            onClick={() => selectTab(tab.id)}
+            onKeyDown={(event) => handleTabKeyDown(event, index)}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      <section
+        id="inventory-replenishment-panel"
+        className={styles.panel}
+        role="tabpanel"
+        aria-labelledby="inventory-replenishment-tab"
+        hidden={activeTab !== 'replenishment'}
+        tabIndex={0}
+      >
         <Card title="Reposição de estoque" className={`${styles.card} ${styles.replenishmentCard}`}>
           <span className={`${styles.operationType} ${styles.entryType}`}>ENTRADA</span>
           <p className={styles.description}>Informe quanto será acrescentado ao saldo atual.</p>
@@ -442,7 +522,16 @@ export function InventoryPage() {
             </form>
           ) : null}
         </Card>
+      </section>
 
+      <section
+        id="inventory-adjustment-panel"
+        className={styles.panel}
+        role="tabpanel"
+        aria-labelledby="inventory-adjustment-tab"
+        hidden={activeTab !== 'adjustment'}
+        tabIndex={0}
+      >
         <Card title="Ajuste manual de estoque" className={`${styles.card} ${styles.adjustmentCard}`}>
           <span className={`${styles.operationType} ${styles.adjustmentType}`}>CONTAGEM FÍSICA</span>
           <p className={styles.description}>
@@ -483,7 +572,27 @@ export function InventoryPage() {
         </Card>
       </section>
 
-      <MovementHistory products={allProducts} />
+      <section
+        id="inventory-discards-panel"
+        className={styles.panel}
+        role="tabpanel"
+        aria-labelledby="inventory-discards-tab"
+        hidden={activeTab !== 'discards'}
+        tabIndex={0}
+      >
+        <DiscardsPage />
+      </section>
+
+      <section
+        id="inventory-history-panel"
+        className={styles.panel}
+        role="tabpanel"
+        aria-labelledby="inventory-history-tab"
+        hidden={activeTab !== 'history'}
+        tabIndex={0}
+      >
+        <MovementHistory products={allProducts} />
+      </section>
 
       <ConfirmDialog
         open={Boolean(pendingAdjustment)}

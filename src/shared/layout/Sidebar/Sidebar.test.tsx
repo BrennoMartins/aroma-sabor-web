@@ -37,12 +37,12 @@ describe('Sidebar navigation', () => {
       'Caixa',
       'Produtos',
       'Estoque',
-      'Perdas e descartes',
       'Vendas',
-      'Relatórios',
     ])
     expect(container.querySelector('a[href="/products"]')?.textContent).toContain('Produtos')
     expect(container.querySelector('a[href="/categories"]')).toBeNull()
+    expect(container.querySelector('a[href="/losses"]')).toBeNull()
+    expect(container.querySelector('a[href="/reports/sales"]')).toBeNull()
     expect(container.textContent).not.toContain('FUTURO')
     expect(container.textContent).not.toContain('Futuro')
     expect(container.textContent).not.toContain('Configurações')
@@ -59,7 +59,7 @@ describe('Sidebar navigation', () => {
       )
     })
 
-    expect(container.querySelectorAll('nav a')).toHaveLength(7)
+    expect(container.querySelectorAll('nav a')).toHaveLength(5)
     await act(async () => {
       container.querySelector<HTMLAnchorElement>('a[href="/inventory"]')?.click()
     })

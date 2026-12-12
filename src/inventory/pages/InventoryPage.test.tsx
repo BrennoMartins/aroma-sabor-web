@@ -2,6 +2,7 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ProductRecord } from '../../product/services/productApi'
 import { DASHBOARD_LOW_STOCK_QUERY_KEY } from '../../dashboard/hooks/useDashboardProducts'
@@ -12,6 +13,7 @@ const {
   getInactiveProductsMock,
   replenishProductMock,
   adjustProductStockMock,
+  discardProductStockMock,
   getStockMovementsMock,
   toastSuccessMock,
   toastErrorMock,
@@ -20,16 +22,19 @@ const {
   getInactiveProductsMock: vi.fn(),
   replenishProductMock: vi.fn(),
   adjustProductStockMock: vi.fn(),
+  discardProductStockMock: vi.fn(),
   getStockMovementsMock: vi.fn(),
   toastSuccessMock: vi.fn(),
   toastErrorMock: vi.fn(),
 }))
 
 vi.mock('../../product/services/productApi', () => ({
+  STOCK_DISCARD_REASONS: ['DAMAGED', 'EXPIRED', 'UNFIT_FOR_SALE', 'OTHER'],
   getProducts: (...args: unknown[]) => getProductsMock(...args),
   getInactiveProducts: (...args: unknown[]) => getInactiveProductsMock(...args),
   replenishProduct: (...args: unknown[]) => replenishProductMock(...args),
   adjustProductStock: (...args: unknown[]) => adjustProductStockMock(...args),
+  discardProductStock: (...args: unknown[]) => discardProductStockMock(...args),
 }))
 
 vi.mock('../services/stockMovementApi', () => ({
@@ -82,6 +87,8 @@ const movementPage = {
   empty: false,
 }
 
+const emptyMovementPage = { ...movementPage, content: [], totalElements: 0, totalPages: 0, empty: true }
+
 function setFieldValue(selector: string, value: string) {
   const field = document.querySelector<HTMLInputElement | HTMLSelectElement>(selector)
   if (!field) {
@@ -114,7 +121,10 @@ describe('InventoryPage', () => {
     getInactiveProductsMock.mockReset().mockResolvedValue([])
     replenishProductMock.mockReset()
     adjustProductStockMock.mockReset()
-    getStockMovementsMock.mockReset().mockResolvedValue(movementPage)
+    discardProductStockMock.mockReset()
+    getStockMovementsMock.mockReset().mockImplementation(async (filters: { movementType?: string }) =>
+      filters.movementType === 'DISCARD' ? emptyMovementPage : movementPage,
+    )
     toastSuccessMock.mockReset()
     toastErrorMock.mockReset()
   })
@@ -126,11 +136,13 @@ describe('InventoryPage', () => {
     document.body.innerHTML = ''
   })
 
-  async function render() {
+  async function render(initialEntry = '/inventory') {
     await act(async () => {
       root.render(
         <QueryClientProvider client={queryClient}>
-          <InventoryPage />
+          <MemoryRouter initialEntries={[initialEntry]}>
+            <InventoryPage />
+          </MemoryRouter>
         </QueryClientProvider>,
       )
     })
@@ -165,6 +177,10 @@ describe('InventoryPage', () => {
     })
   }
 
+  async function selectTab(tab: 'replenishment' | 'adjustment' | 'discards' | 'history') {
+    await clickButton(container.querySelector<HTMLButtonElement>(`#inventory-${tab}-tab`))
+  }
+
   async function waitForMovementRequest(expected: Record<string, unknown>) {
     for (let attempt = 0; attempt < 40; attempt += 1) {
       const latestCall = getStockMovementsMock.mock.calls.at(-1)?.[0]
@@ -177,6 +193,127 @@ describe('InventoryPage', () => {
     }
     throw new Error(`Timed out waiting for stock movement filters: ${JSON.stringify(expected)}`)
   }
+
+  it('navega entre abas por clique e teclado, preservando formulários e filtros', async () => {
+    await render()
+
+    const tabs = Array.from(container.querySelectorAll<HTMLButtonElement>('[role="tab"]'))
+    const panels = Array.from(container.querySelectorAll<HTMLElement>('[role="tabpanel"]'))
+    expect(tabs.map((tab) => tab.getAttribute('aria-selected'))).toEqual(['true', 'false', 'false', 'false'])
+    expect(panels.map((panel) => panel.hidden)).toEqual([false, true, true, true])
+    expect(tabs.map((tab) => tab.tabIndex)).toEqual([0, -1, -1, -1])
+
+    setFieldValue('#replenishment-product', '7')
+    setFieldValue('[name="quantity"]', '3')
+    await selectTab('adjustment')
+    expect(panels.map((panel) => panel.hidden)).toEqual([true, false, true, true])
+    setFieldValue('#adjustment-product', '7')
+    setFieldValue('[name="justification"]', 'Contagem')
+
+    await act(async () => {
+      tabs[1].focus()
+      tabs[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+    })
+    expect(document.activeElement).toBe(tabs[2])
+    expect(tabs.map((tab) => tab.getAttribute('aria-selected'))).toEqual(['false', 'false', 'true', 'false'])
+    expect(panels.map((panel) => panel.hidden)).toEqual([true, true, false, true])
+    setFieldValue('#discard-product', '7')
+    setFieldValue('#discard-quantity', '2')
+    await act(async () => {
+      tabs[2].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+    })
+    expect(document.activeElement).toBe(tabs[3])
+    expect(panels.map((panel) => panel.hidden)).toEqual([true, true, true, false])
+    setFieldValue('#movement-type-filter', 'ADJUSTMENT')
+    await waitForMovementRequest({ movementType: 'ADJUSTMENT' })
+
+    await act(async () => {
+      tabs[3].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+    })
+    expect(document.activeElement).toBe(tabs[0])
+    expect((container.querySelector('[name="quantity"]') as HTMLInputElement).value).toBe('3')
+    await selectTab('adjustment')
+    expect((container.querySelector('[name="justification"]') as HTMLInputElement).value).toBe('Contagem')
+    await selectTab('discards')
+    expect((container.querySelector('#discard-quantity') as HTMLInputElement).value).toBe('2')
+    await selectTab('history')
+    expect((container.querySelector('#movement-type-filter') as HTMLSelectElement).value).toBe('ADJUSTMENT')
+
+    await act(async () => {
+      tabs[3].dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }))
+    })
+    expect(document.activeElement).toBe(tabs[0])
+    await act(async () => {
+      tabs[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }))
+    })
+    expect(document.activeElement).toBe(tabs[3])
+    await act(async () => {
+      tabs[3].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
+    })
+    expect(document.activeElement).toBe(tabs[2])
+  })
+
+  it('abre a aba de descartes quando indicada na URL', async () => {
+    await render('/inventory?tab=discards')
+    expect(container.querySelector('#inventory-discards-tab')?.getAttribute('aria-selected')).toBe('true')
+    expect(container.querySelector<HTMLElement>('#inventory-discards-panel')?.hidden).toBe(false)
+    expect(container.querySelector<HTMLElement>('#inventory-replenishment-panel')?.hidden).toBe(true)
+  })
+
+  it('registra descarte na aba e atualiza o estoque e o histórico geral', async () => {
+    const discard = {
+      id: 43,
+      productId: 7,
+      productName: 'Arroz',
+      movementType: 'DISCARD' as const,
+      quantity: -2,
+      stockAfter: 3,
+      createdAt: '2026-10-26T09:30:00',
+      reason: 'Pacote violado',
+      discardReason: 'DAMAGED' as const,
+      referenceSaleId: null,
+    }
+    let recorded = false
+    getProductsMock.mockImplementation(async () => [{ ...products[0], stockQuantity: recorded ? 3 : 5 }])
+    getStockMovementsMock.mockImplementation(async (filters: { movementType?: string }) => {
+      if (recorded) {
+        return { ...movementPage, content: [discard] }
+      }
+      return filters.movementType === 'DISCARD' ? emptyMovementPage : movementPage
+    })
+    discardProductStockMock.mockImplementation(async () => {
+      recorded = true
+      return discard
+    })
+
+    await render()
+    await selectTab('discards')
+    setFieldValue('#discard-product', '7')
+    setFieldValue('#discard-quantity', '2')
+    setFieldValue('#discard-reason', 'DAMAGED')
+    setFieldValue('#stock-discard-form [name="observation"]', 'Pacote violado')
+    await submitForm('#stock-discard-form')
+    expect(discardProductStockMock).not.toHaveBeenCalled()
+    await clickButton(Array.from(document.querySelectorAll('button')).find((button) =>
+      button.textContent?.includes('Confirmar descarte'),
+    ) ?? null)
+    await waitForText('Descarte #43 registrado')
+
+    expect(discardProductStockMock).toHaveBeenCalledWith(7, {
+      quantity: 2,
+      reason: 'DAMAGED',
+      observation: 'Pacote violado',
+    })
+    expect(toastSuccessMock).toHaveBeenCalledWith('Descarte registrado com sucesso.')
+    setFieldValue('#discard-product', '7')
+    expect(container.querySelector('#inventory-discards-panel')?.textContent).toContain('Estoque atual: 3 unidades')
+    await selectTab('history')
+    const historyRow = container.querySelector('#inventory-history-panel tbody tr')
+    expect(historyRow?.textContent).toContain('Perda/descarte')
+    expect(historyRow?.textContent).toContain('-2')
+    expect(historyRow?.textContent).toContain('Pacote violado')
+    expect(historyRow?.children[4]?.textContent).toBe('3')
+  })
 
   it('valida reposição inteira positiva e envia somente após validação', async () => {
     const invalidateQueries = vi.spyOn(queryClient, 'invalidateQueries')
@@ -237,6 +374,7 @@ describe('InventoryPage', () => {
 
   it('confirma ajuste com quantidade física zero e atualiza o produto pela resposta', async () => {
     await render()
+    await selectTab('adjustment')
     setFieldValue('#adjustment-product', '7')
     setFieldValue('[name="quantityOnHand"]', '0')
     setFieldValue('[name="justification"]', 'Contagem física')
@@ -262,6 +400,7 @@ describe('InventoryPage', () => {
 
   it('valida justificativa e limite de 255 caracteres antes de solicitar ajuste', async () => {
     await render()
+    await selectTab('adjustment')
     setFieldValue('#adjustment-product', '7')
     setFieldValue('[name="quantityOnHand"]', '-1')
     setFieldValue('[name="justification"]', '   ')
@@ -284,6 +423,7 @@ describe('InventoryPage', () => {
       response: { status: 409 },
     })
     await render()
+    await selectTab('adjustment')
     setFieldValue('#adjustment-product', '7')
     setFieldValue('[name="quantityOnHand"]', '5')
     setFieldValue('[name="justification"]', 'Conferência')
@@ -309,9 +449,10 @@ describe('InventoryPage', () => {
       last: filters.page === 1,
     }))
     await render()
+    await selectTab('history')
 
     expect(document.body.textContent).toContain('Nota fiscal 31')
-    await clickButton(Array.from(container.querySelectorAll('button')).find((button) =>
+    await clickButton(Array.from(container.querySelectorAll<HTMLButtonElement>('#inventory-history-panel button')).find((button) =>
       button.textContent?.includes('Próxima'),
     ) ?? null)
     await waitForText('Página anterior')
@@ -349,7 +490,8 @@ describe('InventoryPage', () => {
     expect(container.querySelector('label[for="unitCostPrice"]')?.textContent)
       .toBe('Custo unitário de compra')
 
-    const historyTable = document.querySelector('table')
+    await selectTab('history')
+    const historyTable = container.querySelector('#inventory-history-panel table')
     expect(historyTable).not.toBeNull()
     expect(historyTable?.querySelector('th[scope="col"]:nth-child(4)')?.textContent).toBe('Quantidade')
     expect(historyTable?.querySelector('th[scope="col"]:nth-child(5)')?.textContent)
@@ -361,30 +503,38 @@ describe('InventoryPage', () => {
   it('mostra Não disponível para saldos nulos ou ausentes sem estimar valores', async () => {
     const { stockAfter: _stockAfter, ...legacyMovement } = movementPage.content[0]
     expect(_stockAfter).toBe(10)
-    getStockMovementsMock.mockResolvedValueOnce({
-      ...movementPage,
-      content: [{ ...movementPage.content[0], stockAfter: null }, { ...legacyMovement, id: 43 }],
-      totalElements: 2,
-    })
+    getStockMovementsMock.mockImplementation(async (filters: { movementType?: string }) =>
+      filters.movementType === 'DISCARD' ? emptyMovementPage : {
+        ...movementPage,
+        content: [{ ...movementPage.content[0], stockAfter: null }, { ...legacyMovement, id: 43 }],
+        totalElements: 2,
+      },
+    )
     await render()
+    await selectTab('history')
     await waitForText('Saldo após movimentação')
 
-    const balanceCells = Array.from(document.querySelectorAll('tbody tr'))
+    const balanceCells = Array.from(container.querySelectorAll('#inventory-history-panel tbody tr'))
       .map((row) => row.children[4]?.textContent)
     expect(balanceCells).toEqual(['Não disponível', 'Não disponível'])
   })
 
   it('mostra estado vazio após tentar novamente quando a consulta falha', async () => {
-    getStockMovementsMock
-      .mockRejectedValueOnce(new Error('network error'))
-      .mockResolvedValueOnce({ ...movementPage, content: [], totalElements: 0, totalPages: 0, empty: true })
+    let attempts = 0
+    getStockMovementsMock.mockImplementation(async (filters: { movementType?: string }) => {
+      if (filters.movementType === 'DISCARD') return emptyMovementPage
+      attempts += 1
+      if (attempts === 1) throw new Error('network error')
+      return emptyMovementPage
+    })
     await render()
+    await selectTab('history')
     await waitForText('Não foi possível carregar o histórico de movimentações.')
-    await clickButton(Array.from(container.querySelectorAll('button')).find((button) =>
+    await clickButton(Array.from(container.querySelectorAll<HTMLButtonElement>('#inventory-history-panel button')).find((button) =>
       button.textContent?.includes('Tentar novamente'),
     ) ?? null)
     await waitForText('Não há movimentações para os filtros selecionados.')
-    expect(getStockMovementsMock).toHaveBeenCalledTimes(2)
+    expect(attempts).toBe(2)
   })
 
   it('impede reposições duplicadas durante o envio', async () => {
