@@ -2,10 +2,9 @@ import { Navigate, useRoutes } from 'react-router-dom'
 import { CaixaPage } from '../caixa/pages/CaixaPage'
 import { DashboardPage } from '../dashboard/pages/DashboardPage'
 import { InventoryPage } from '../inventory/pages/InventoryPage'
-import { DiscardsPage } from '../inventory/pages/DiscardsPage'
 import { ProductPage } from '../product/pages/ProductPage'
 import { SalesPage } from '../sales/pages/SalesPage'
-import { SalesReportPage } from '../sales/pages/SalesReportPage'
+import { SalesWorkspacePage } from '../sales/pages/SalesWorkspacePage'
 import { MainLayout } from '../shared/layout/MainLayout'
 
 export function AppRouter() {
@@ -36,11 +35,11 @@ export function AppRouter() {
         },
         {
           path: 'losses',
-          element: <DiscardsPage />,
+          element: <Navigate to="/inventory?tab=discards" replace />,
         },
         {
           path: 'sales',
-          element: <SalesPage />,
+          element: <SalesWorkspacePage />,
         },
         {
           path: 'sales/:saleId',
@@ -48,7 +47,7 @@ export function AppRouter() {
         },
         {
           path: 'reports/sales',
-          element: <SalesReportPage />,
+          element: <Navigate to="/sales?tab=report" replace />,
         },
       ],
     },

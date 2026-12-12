@@ -46,6 +46,7 @@ const products: ProductRecord[] = [
     id: 7,
     name: 'Arroz',
     barcode: '7891000000007',
+    internalCode: null,
     categoryId: 1,
     category: 'Mercearia',
     price: 12,
@@ -57,11 +58,24 @@ const products: ProductRecord[] = [
     id: 8,
     name: 'Leite',
     barcode: '7891000000008',
+    internalCode: null,
     categoryId: 1,
     category: 'Mercearia',
     price: 5,
     costPrice: null,
     stockQuantity: 0,
+    active: true,
+  },
+  {
+    id: 9,
+    name: 'Produto interno',
+    barcode: null,
+    internalCode: 'AS0000000009',
+    categoryId: 1,
+    category: 'Mercearia',
+    price: 4,
+    costPrice: null,
+    stockQuantity: 3,
     active: true,
   },
 ]
@@ -216,6 +230,17 @@ describe('DiscardsPage', () => {
 
     setFieldValue('#discard-product', '8')
     expect(document.body.textContent).toContain('Estoque atual: 0 unidades')
+  })
+
+  it('pesquisa e identifica produtos pelo código interno', async () => {
+    await render()
+    setFieldValue('input[type="search"]', 'AS0000000009')
+
+    expect(document.querySelector('#discard-product')?.textContent).toContain('Produto interno')
+    expect(document.querySelector('#discard-product')?.textContent).not.toContain('Arroz')
+
+    setFieldValue('#discard-product', '9')
+    expect(document.body.textContent).toContain('Código interno: AS0000000009')
   })
 
   it('valida quantidade positiva inteira e motivo antes de confirmar', async () => {

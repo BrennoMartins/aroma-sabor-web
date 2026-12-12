@@ -23,6 +23,7 @@ const categories: CategoryRecord[] = [
 const product: ProductRecord = {
   id: 5,
   barcode: '7890000000000',
+  internalCode: null,
   name: 'Arroz',
   categoryId: 7,
   category: 'Mercearia',
@@ -30,6 +31,11 @@ const product: ProductRecord = {
   costPrice: 6.25,
   stockQuantity: 10,
   active: true,
+}
+const productWithInternalCode: ProductRecord = {
+  ...product,
+  barcode: null,
+  internalCode: 'AS0000000005',
 }
 
 async function flush() {
@@ -74,7 +80,7 @@ describe('ProductEditForm', () => {
     document.body.innerHTML = ''
   })
 
-  async function render() {
+  async function render(productToRender = product) {
     const queryClient = new QueryClient({
       defaultOptions: {
         queries: { retry: false },
@@ -85,7 +91,7 @@ describe('ProductEditForm', () => {
       root.render(
         <QueryClientProvider client={queryClient}>
           <ProductEditForm
-            product={product}
+            product={productToRender}
             isSaving={false}
             onSubmit={onSubmit}
             onClose={vi.fn()}
@@ -193,6 +199,26 @@ describe('ProductEditForm', () => {
       name: 'Arroz',
       categoryId: 7,
       price: 12.9,
+    })
+  })
+
+  it('preserves an internal code as read-only information and excludes it from updates', async () => {
+    getCategoriesMock.mockResolvedValueOnce(categories)
+    await render(productWithInternalCode)
+    await waitForCategories()
+
+    expect(document.body.textContent).toContain('Código interno')
+    expect(document.body.textContent).toContain('AS0000000005')
+    expect(document.querySelector('[name="barcode"]')).toBeNull()
+
+    await setFieldValue('[name="name"]', 'Arroz atualizado')
+    await submit()
+
+    expect(onSubmit).toHaveBeenCalledWith({
+      name: 'Arroz atualizado',
+      categoryId: 7,
+      price: 12.9,
+      costPrice: 6.25,
     })
   })
 

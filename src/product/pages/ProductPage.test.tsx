@@ -36,10 +36,16 @@ vi.mock('../services/productApi', () => ({
 vi.mock('../components/ProductList', () => ({
   ProductList: (props: {
     onScannerRead?: (barcode: string) => void
+    onRegisterManually?: () => void
     scannerEnabled?: boolean
   }) => {
     productListRenderMock(props)
-    return <div data-testid="product-list">Existing product list</div>
+    return (
+      <>
+        <div data-testid="product-list">Existing product list</div>
+        <button type="button" onClick={props.onRegisterManually}>Registrar manualmente</button>
+      </>
+    )
   },
 }))
 
@@ -165,10 +171,12 @@ describe('ProductPage tabs', () => {
       id: 8,
       name: 'Produto existente',
       barcode: '789000000001',
-      category: { id: 17, name: 'Mercearia' },
+      internalCode: null,
+      categoryId: 17,
+      category: 'Mercearia',
       price: 5,
       costPrice: null,
-      stock: 2,
+      stockQuantity: 2,
       active: true,
     })
     await render('/products')
@@ -180,6 +188,21 @@ describe('ProductPage tabs', () => {
 
     expect(getProductByBarcodeMock).toHaveBeenCalledTimes(1)
     expect(getProductByBarcodeMock).toHaveBeenCalledWith('789000000001')
+  })
+
+  it('abre cadastro manual sem depender de uma leitura do scanner', async () => {
+    await render('/products')
+    const manualButton = Array.from(container.querySelectorAll('button'))
+      .find((button) => button.textContent?.includes('Registrar manualmente'))
+
+    await act(async () => {
+      manualButton?.click()
+      await flush()
+    })
+
+    await waitForText('Cadastro de produto')
+    expect(document.querySelector<HTMLInputElement>('[name="barcode"]')?.value).toBe('')
+    expect(document.querySelector<HTMLInputElement>('[name="barcode"]')?.readOnly).toBe(false)
   })
 
   it('opens Categories from the query string and retains its current management interface', async () => {

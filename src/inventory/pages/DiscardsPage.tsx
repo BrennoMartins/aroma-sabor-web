@@ -160,7 +160,12 @@ export function DiscardsPage() {
   const selectedProduct = products.find((product) => String(product.id) === selectedProductId)
   const visibleProducts = products.filter((product) => {
     const query = search.trim().toLocaleLowerCase('pt-BR')
-    return !query || product.name.toLocaleLowerCase('pt-BR').includes(query) || product.barcode.includes(query)
+    return (
+      !query ||
+      product.name.toLocaleLowerCase('pt-BR').includes(query) ||
+      product.barcode?.toLocaleLowerCase('pt-BR').includes(query) ||
+      product.internalCode?.toLocaleLowerCase('pt-BR').includes(query)
+    )
   })
 
   const submitDiscard = (values: DiscardFormValues) => {
@@ -230,7 +235,7 @@ export function DiscardsPage() {
         ) : (
           <form id="stock-discard-form" className={styles.form} onSubmit={form.handleSubmit(submitDiscard)}>
             <Input
-              label="Pesquisar produto por nome ou código de barras"
+              label="Pesquisar produto por nome ou identificador"
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
@@ -268,12 +273,19 @@ export function DiscardsPage() {
             {selectedProduct ? (
               <div className={styles.productDetails} aria-live="polite">
                 <strong>{selectedProduct.name}</strong>
-                <span>Código de barras: {selectedProduct.barcode}</span>
+                <span>
+                  {selectedProduct.barcode
+                    ? `Código de barras: ${selectedProduct.barcode}`
+                    : selectedProduct.internalCode
+                      ? `Código interno: ${selectedProduct.internalCode}`
+                      : 'Identificador indisponível'}
+                </span>
                 <span>Estoque atual: {selectedProduct.stockQuantity} unidades</span>
               </div>
             ) : null}
 
             <Input
+              id="discard-quantity"
               label="Quantidade a descartar"
               type="number"
               min="1"

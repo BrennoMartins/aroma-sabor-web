@@ -29,6 +29,7 @@ const product: ProductRecord = {
   id: 1,
   name: 'Café especial',
   barcode: '7891000000001',
+  internalCode: null,
   categoryId: 7,
   category: 'Mercearia',
   price: 18.5,

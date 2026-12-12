@@ -31,7 +31,8 @@ const TopProductSchema = z.object({
 const LowStockProductSchema = z.object({
   id: z.number(),
   name: z.string(),
-  barcode: z.string(),
+  barcode: z.string().nullable(),
+  internalCode: z.string().nullable().optional(),
   stock: z.number(),
 })
 

@@ -205,6 +205,7 @@ export function SalesReportPage() {
       <Card title="Período do relatório" className={styles.filtersCard}>
         <form className={styles.filters} onSubmit={submitPeriod} noValidate>
           <Input
+            id="sales-report-start-date"
             label="Data inicial"
             name="startDate"
             type="date"
@@ -214,6 +215,7 @@ export function SalesReportPage() {
             aria-invalid={Boolean(dateErrors.startDate)}
           />
           <Input
+            id="sales-report-end-date"
             label="Data final"
             name="endDate"
             type="date"

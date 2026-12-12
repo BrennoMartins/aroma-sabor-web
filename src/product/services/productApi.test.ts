@@ -33,7 +33,7 @@ describe('getProducts', () => {
         {
           id: 17,
           name: 'Café',
-          barcode: '7891000000001',
+          barcode: null,
           category: { id: 23, name: 'Mercearia' },
           price: 18.5,
           costPrice: 7.25,
@@ -47,7 +47,8 @@ describe('getProducts', () => {
       {
         id: 17,
         name: 'Café',
-        barcode: '7891000000001',
+        barcode: null,
+        internalCode: null,
         categoryId: 23,
         category: 'Mercearia',
         price: 18.5,
@@ -80,6 +81,7 @@ describe('getProductCatalog', () => {
           id: 17,
           name: 'Café',
           barcode: '0007891000001',
+          internalCode: null,
           category: { id: 23, name: 'Mercearia' },
           price: 18.5,
           costPrice: 7.25,
@@ -98,6 +100,7 @@ describe('getProductCatalog', () => {
         id: 17,
         name: 'Café',
         barcode: '0007891000001',
+        internalCode: null,
         categoryId: 23,
         category: 'Mercearia',
         price: 18.5,
@@ -148,8 +151,9 @@ describe('getProductById', () => {
     vi.mocked(api.get).mockResolvedValueOnce({
       data: {
         id: 17,
-        name: 'Café',
-        barcode: '7891000000001',
+        name: 'Café interno',
+        barcode: null,
+        internalCode: 'AS0000000017',
         category: { id: 23, name: 'Mercearia' },
         price: 18.5,
         stock: 9,
@@ -159,6 +163,8 @@ describe('getProductById', () => {
 
     await expect(getProductById(17)).resolves.toMatchObject({
       id: 17,
+      barcode: null,
+      internalCode: 'AS0000000017',
       stockQuantity: 9,
     })
     expect(api.get).toHaveBeenCalledWith('/products/17')
@@ -184,6 +190,7 @@ describe('updateProduct', () => {
         id: 17,
         name: 'Café atualizado',
         barcode: '7891000000002',
+        internalCode: null,
         category: { id: 23, name: 'Bebidas' },
         price: 20.75,
         costPrice: 15.5,
@@ -196,6 +203,7 @@ describe('updateProduct', () => {
       id: 17,
       name: 'Café atualizado',
       barcode: '7891000000002',
+      internalCode: null,
       categoryId: 23,
       category: 'Bebidas',
       price: 20.75,

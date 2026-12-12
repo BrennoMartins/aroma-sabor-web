@@ -1,7 +1,5 @@
 import {
   Archive,
-  ChartColumnIncreasing,
-  CircleAlert,
   LayoutDashboard,
   Package,
   Receipt,
@@ -16,9 +14,7 @@ const navigationItems = [
   { to: '/caixa', label: 'Caixa', icon: ScanLine },
   { to: '/products', label: 'Produtos', icon: Package },
   { to: '/inventory', label: 'Estoque', icon: Archive },
-  { to: '/losses', label: 'Perdas e descartes', icon: CircleAlert },
   { to: '/sales', label: 'Vendas', icon: Receipt },
-  { to: '/reports/sales', label: 'Relatórios', icon: ChartColumnIncreasing },
 ] as const
 
 type SidebarProps = {

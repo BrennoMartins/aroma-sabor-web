@@ -68,6 +68,7 @@ export function CaixaPage() {
   const scannerAnchorRef = useRef<HTMLDivElement | null>(null)
   const successTimeoutRef = useRef<number | null>(null)
   const isSubmittingSaleRef = useRef(false)
+  const isProductLookupPendingRef = useRef(false)
   const {
     items,
     subtotal,
@@ -127,6 +128,9 @@ export function CaixaPage() {
       toast.error(getProductLookupErrorMessage(error))
       setErrorSignal((currentValue) => currentValue + 1)
     },
+    onSettled: () => {
+      isProductLookupPendingRef.current = false
+    },
   })
 
   const createProductMutation = useMutation({
@@ -160,12 +164,13 @@ export function CaixaPage() {
     if (
       isAnyModalOpen ||
       !isMarketOpen ||
-      productLookup.isPending ||
+      isProductLookupPendingRef.current ||
       isSubmittingSaleRef.current
     ) {
       return
     }
 
+    isProductLookupPendingRef.current = true
     productLookup.mutate(barcode)
   })
 

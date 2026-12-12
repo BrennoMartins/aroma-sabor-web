@@ -9,6 +9,10 @@
   margin-bottom: var(--space-md);
 }
 
+.manualRegistration {
+  margin-bottom: var(--space-md);
+}
+
 .filters {
   display: grid;
   grid-template-columns: minmax(220px, 2fr) minmax(180px, 1fr) auto;

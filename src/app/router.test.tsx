@@ -26,16 +26,12 @@ vi.mock('../inventory/pages/InventoryPage', () => ({
   InventoryPage: () => <div data-testid="inventory-page">Inventory</div>,
 }))
 
-vi.mock('../inventory/pages/DiscardsPage', () => ({
-  DiscardsPage: () => <div data-testid="discards-page">Discards</div>,
-}))
-
 vi.mock('../sales/pages/SalesPage', () => ({
   SalesPage: () => <div data-testid="sales-page">Sales</div>,
 }))
 
-vi.mock('../sales/pages/SalesReportPage', () => ({
-  SalesReportPage: () => <div data-testid="sales-report-page">Sales report</div>,
+vi.mock('../sales/pages/SalesWorkspacePage', () => ({
+  SalesWorkspacePage: () => <div data-testid="sales-workspace-page">Sales workspace</div>,
 }))
 
 function LocationDisplay() {
@@ -74,15 +70,43 @@ describe('AppRouter category compatibility', () => {
     expect(container.querySelector('[data-testid="product-page"]')?.textContent).toBe('Product manager')
   })
 
+  it('redirects /losses to the discard tab within Inventory', async () => {
+    await act(async () => {
+      root.render(
+        <MemoryRouter initialEntries={['/losses']}>
+          <AppRouter />
+          <LocationDisplay />
+        </MemoryRouter>,
+      )
+    })
+
+    expect(container.querySelector('[data-testid="location"]')?.textContent).toBe('/inventory?tab=discards')
+    expect(container.querySelector('[data-testid="inventory-page"]')).not.toBeNull()
+  })
+
+  it('redirects /reports/sales to the report tab within Sales', async () => {
+    await act(async () => {
+      root.render(
+        <MemoryRouter initialEntries={['/reports/sales']}>
+          <AppRouter />
+          <LocationDisplay />
+        </MemoryRouter>,
+      )
+    })
+
+    expect(container.querySelector('[data-testid="location"]')?.textContent).toBe('/sales?tab=report')
+    expect(container.querySelector('[data-testid="sales-workspace-page"]')).not.toBeNull()
+  })
+
   it.each([
     ['/', 'dashboard-page'],
     ['/caixa', 'caixa-page'],
     ['/products', 'product-page'],
     ['/inventory', 'inventory-page'],
-    ['/losses', 'discards-page'],
-    ['/sales', 'sales-page'],
+    ['/losses', 'inventory-page'],
+    ['/sales', 'sales-workspace-page'],
     ['/sales/42', 'sales-page'],
-    ['/reports/sales', 'sales-report-page'],
+    ['/reports/sales', 'sales-workspace-page'],
   ])('keeps the operational route %s accessible', async (path, testId) => {
     await act(async () => {
       root.render(

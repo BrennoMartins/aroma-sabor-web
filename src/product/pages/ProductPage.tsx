@@ -19,6 +19,7 @@ export function ProductPage() {
     selectedProduct,
     isSavingProduct,
     processScannedBarcode,
+    openManualRegistration,
     submitNewProduct,
     closeAllModals,
   } = useSmartProductRegistration(activeTab === 'products')
@@ -120,6 +121,7 @@ export function ProductPage() {
       >
         <ProductList
           onScannerRead={processScannedBarcode}
+          onRegisterManually={openManualRegistration}
           scannerEnabled={activeTab === 'products'}
         />
         <ProductForm
